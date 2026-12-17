@@ -46,7 +46,6 @@
 #include "scene/gui/button.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/flow_container.h"
-#include "scene/gui/label.h"
 #include "scene/gui/line_edit.h"
 #include "scene/gui/popup_menu.h"
 #include "scene/gui/progress_bar.h"
@@ -56,7 +55,7 @@
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
 
-void ProjectListItemControl::_notification(int p_what) {
+void ProjectListItem::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_THEME_CHANGED: {
 			if (icon_needs_reload) {
@@ -65,42 +64,42 @@ void ProjectListItemControl::_notification(int p_what) {
 				project_icon->set_texture(get_editor_theme_icon(SNAME("ProjectIconLoading")));
 			}
 
-			project_title->begin_bulk_theme_override();
-			project_title->add_theme_font_override(SceneStringName(font), get_theme_font(SNAME("title"), EditorStringName(EditorFonts)));
-			project_title->add_theme_font_size_override(SceneStringName(font_size), get_theme_font_size(SNAME("title_size"), EditorStringName(EditorFonts)));
-			project_title->add_theme_color_override(SceneStringName(font_color), get_theme_color(SceneStringName(font_color), SNAME("ProjectList")));
-			project_title->end_bulk_theme_override();
+			project_title_label->begin_bulk_theme_override();
+			project_title_label->add_theme_font_override(SceneStringName(font), get_theme_font(SNAME("title"), EditorStringName(EditorFonts)));
+			project_title_label->add_theme_font_size_override(SceneStringName(font_size), get_theme_font_size(SNAME("title_size"), EditorStringName(EditorFonts)));
+			project_title_label->add_theme_color_override(SceneStringName(font_color), get_theme_color(SceneStringName(font_color), SNAME("ProjectList")));
+			project_title_label->end_bulk_theme_override();
 
-			project_path->add_theme_color_override(SceneStringName(font_color), get_theme_color(SceneStringName(font_color), SNAME("ProjectList")));
+			project_path_label->add_theme_color_override(SceneStringName(font_color), get_theme_color(SceneStringName(font_color), SNAME("ProjectList")));
 
 			switch (version_match_type) {
 				case VersionMatchType::PROJECT_USES_OLDER_MAJOR:
-					project_different_version->set_texture(get_editor_theme_icon(SNAME("ProjectUpgradeMajor")));
+					project_different_version_rect->set_texture(get_editor_theme_icon(SNAME("ProjectUpgradeMajor")));
 					break;
 				case VersionMatchType::PROJECT_USES_OLDER_MINOR:
-					project_different_version->set_texture(get_editor_theme_icon(SNAME("ProjectUpgrade")));
+					project_different_version_rect->set_texture(get_editor_theme_icon(SNAME("ProjectUpgrade")));
 					break;
 				case VersionMatchType::PROJECT_USES_NEWER_MAJOR:
-					project_different_version->set_texture(get_editor_theme_icon(SNAME("ProjectDowngradeMajor")));
+					project_different_version_rect->set_texture(get_editor_theme_icon(SNAME("ProjectDowngradeMajor")));
 					break;
 				case VersionMatchType::PROJECT_USES_NEWER_MINOR:
-					project_different_version->set_texture(get_editor_theme_icon(SNAME("ProjectDowngrade")));
+					project_different_version_rect->set_texture(get_editor_theme_icon(SNAME("ProjectDowngrade")));
 					break;
 				default:
 					break;
 			}
 
-			project_unsupported_features->set_texture(get_editor_theme_icon(SNAME("NodeWarning")));
+			project_unsupported_features_rect->set_texture(get_editor_theme_icon(SNAME("NodeWarning")));
 
 			favorite_focus_color = get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
 			_update_favorite_button_focus_color();
-			if (is_favorite) {
+			if (favorite) {
 				favorite_button->set_texture_normal(get_editor_theme_icon(SNAME("Favorites")));
 			} else {
 				favorite_button->set_texture_normal(get_editor_theme_icon(SNAME("Unfavorite")));
 			}
 
-			if (project_is_missing) {
+			if (missing) {
 				explore_button->set_button_icon(get_editor_theme_icon(SNAME("FileBroken")));
 #if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
 			} else {
@@ -129,13 +128,17 @@ void ProjectListItemControl::_notification(int p_what) {
 			ERR_FAIL_COND(ae.is_null());
 
 			AccessibilityServer::get_singleton()->update_set_role(ae, AccessibilityServerEnums::AccessibilityRole::ROLE_LIST_BOX_OPTION);
-			AccessibilityServer::get_singleton()->update_set_name(ae, TTR("Project") + " " + project_title->get_text());
-			AccessibilityServer::get_singleton()->update_set_value(ae, project_title->get_text());
+			if (!missing) {
+				AccessibilityServer::get_singleton()->update_set_name(ae, get_project_title());
+			} else {
+				AccessibilityServer::get_singleton()->update_set_name(ae, TTR("Project") + " " + get_project_title());
+			}
+			AccessibilityServer::get_singleton()->update_set_value(ae, get_project_title());
 
-			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_CLICK, callable_mp(this, &ProjectListItemControl::_accessibility_action_open));
-			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_SCROLL_INTO_VIEW, callable_mp(this, &ProjectListItemControl::_accessibility_action_scroll_into_view));
-			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_FOCUS, callable_mp(this, &ProjectListItemControl::_accessibility_action_focus));
-			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_BLUR, callable_mp(this, &ProjectListItemControl::_accessibility_action_blur));
+			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_CLICK, callable_mp(this, &ProjectListItem::_accessibility_action_open));
+			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_SCROLL_INTO_VIEW, callable_mp(this, &ProjectListItem::_accessibility_action_scroll_into_view));
+			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_FOCUS, callable_mp(this, &ProjectListItem::_accessibility_action_focus));
+			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_BLUR, callable_mp(this, &ProjectListItem::_accessibility_action_blur));
 
 			ProjectList *pl = get_list();
 			if (pl) {
@@ -177,10 +180,16 @@ void ProjectListItemControl::_notification(int p_what) {
 		case NOTIFICATION_READY: {
 			set_project_title_autowrap();
 		} break;
+
+		case NOTIFICATION_TRANSLATION_CHANGED: {
+			if (is_ready()) {
+				update_translatable_fields();
+			}
+		} break;
 	}
 }
 
-ProjectList *ProjectListItemControl::get_list() const {
+ProjectList *ProjectListItem::get_list() const {
 	if (!is_inside_tree()) {
 		return nullptr;
 	}
@@ -188,45 +197,42 @@ ProjectList *ProjectListItemControl::get_list() const {
 	return pl;
 }
 
-void ProjectListItemControl::_accessibility_action_scroll_into_view(const Variant &p_data) {
-	ProjectList *pl = get_list();
-	if (pl) {
-		int idx = pl->get_index(this);
-		if (idx >= 0) {
-			pl->ensure_project_visible(idx);
-		}
-	}
+void ProjectListItem::_accessibility_action_scroll_into_view(const Variant &p_data) {
+	grab_focus(true);
 }
 
-void ProjectListItemControl::_accessibility_action_open(const Variant &p_data) {
+void ProjectListItem::_accessibility_action_open(const Variant &p_data) {
 	ProjectList *pl = get_list();
 	if (pl && !pl->project_opening_initiated) {
 		pl->emit_signal(SNAME(ProjectList::SIGNAL_PROJECT_ASK_OPEN));
 	}
 }
 
-void ProjectListItemControl::_accessibility_action_focus(const Variant &p_data) {
+void ProjectListItem::_accessibility_action_focus(const Variant &p_data) {
+	grab_focus(true);
+
 	ProjectList *pl = get_list();
 	if (pl) {
 		int idx = pl->get_index(this);
 		if (idx >= 0) {
-			pl->ensure_project_visible(idx);
 			pl->select_project(idx);
 		}
 	}
 }
 
-void ProjectListItemControl::_accessibility_action_blur(const Variant &p_data) {
+void ProjectListItem::_accessibility_action_blur(const Variant &p_data) {
+	grab_focus(true);
+
 	ProjectList *pl = get_list();
 	if (pl) {
 		int idx = pl->get_index(this);
 		if (idx >= 0) {
-			pl->ensure_project_visible(idx);
 			pl->deselect_project(idx);
 		}
 	}
 }
-void ProjectListItemControl::_update_favorite_button_focus_color() {
+
+void ProjectListItem::_update_favorite_button_focus_color() {
 	if (favorite_button->has_focus()) {
 		favorite_button->set_self_modulate(favorite_focus_color);
 	} else {
@@ -234,59 +240,86 @@ void ProjectListItemControl::_update_favorite_button_focus_color() {
 	}
 }
 
-void ProjectListItemControl::_favorite_button_pressed() {
+void ProjectListItem::_favorite_button_pressed() {
 	emit_signal(SNAME("favorite_pressed"));
 }
 
-void ProjectListItemControl::_explore_button_pressed() {
+void ProjectListItem::_explore_button_pressed() {
 	emit_signal(SNAME("explore_pressed"));
 }
 
-void ProjectListItemControl::_request_menu() {
+void ProjectListItem::_request_menu() {
 	emit_signal(SNAME("request_menu"), Vector2(touch_menu_button->get_position()));
 }
 
-void ProjectListItemControl::set_project_title(const String &p_title) {
-	project_title->set_text(p_title);
-	project_title->set_accessibility_name(TTRC("Project Name"));
+void ProjectListItem::_tag_pressed(const String &p_tag) {
+	emit_signal(SNAME("tag_pressed"), p_tag);
+}
+
+void ProjectListItem::_update_title_label() {
+	project_title_label->set_text(!missing ? project_title : TTR("Missing Project"));
+}
+
+void ProjectListItem::set_project_title(const String &p_title) {
+	project_title = p_title;
+	_update_title_label();
+	project_title_label->set_accessibility_name(TTRC("Project Name"));
 	queue_accessibility_update();
 }
 
-void ProjectListItemControl::set_project_path(const String &p_path) {
-	project_path->set_text(p_path);
-	project_path->set_accessibility_name(TTRC("Project Path"));
+void ProjectListItem::set_project_path(const String &p_path) {
+	project_path = p_path;
+	project_path_label->set_text(p_path);
+	project_path_label->set_accessibility_name(TTRC("Project Path"));
 	queue_accessibility_update();
 }
 
-void ProjectListItemControl::set_tags(const PackedStringArray &p_tags, ProjectList *p_parent_list) {
-	for (const String &tag : p_tags) {
+void ProjectListItem::set_tags(const PackedStringArray &p_tags) {
+	tags = p_tags;
+
+	PackedStringArray sorted_tags = tags;
+	sorted_tags.sort();
+	tag_sort_string = String().join(sorted_tags);
+
+	for (Variant &E : tag_container->get_children(false)) {
+		ProjectTag *tag = Object::cast_to<ProjectTag>(E);
+		memdelete(tag);
+	}
+
+	for (const String &tag : tags) {
 		ProjectTag *tag_control = memnew(ProjectTag(tag));
 		tag_container->add_child(tag_control);
-		tag_control->connect_button_to(callable_mp(p_parent_list, &ProjectList::add_search_tag).bind(tag));
+		tag_control->connect_button_to(callable_mp(this, &ProjectListItem::_tag_pressed).bind(tag));
 	}
 }
 
-void ProjectListItemControl::set_project_icon(const Ref<Texture2D> &p_icon) {
-	icon_needs_reload = false;
-
-	// The default project icon is 128×128 to look crisp on hiDPI displays,
-	// but we want the actual displayed size to be 64×64 on loDPI displays.
-	project_icon->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
-	project_icon->set_custom_minimum_size(Size2(64, 64) * EDSCALE);
-	project_icon->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
-
-	project_icon->set_texture(p_icon);
+void ProjectListItem::set_project_description(const String &p_description) {
+	project_description = p_description;
+	set_tooltip_text(p_description);
 }
 
-void ProjectListItemControl::set_last_edited_info(const String &p_info) {
-	last_edited_info->set_text(p_info);
+void ProjectListItem::set_last_edited(uint64_t p_last_edited) {
+	last_edited = p_last_edited;
+	last_edited_info_label->set_text(get_last_edited_string());
 }
 
-void ProjectListItemControl::set_project_version(const String &p_info) {
-	project_version->set_text(p_info);
+String ProjectListItem::get_last_edited_string() const {
+	if (missing) {
+		return TTR("Missing Date");
+	}
+
+	OS::TimeZoneInfo tz = OS::get_singleton()->get_time_zone_info();
+	return Time::get_singleton()->get_datetime_string_from_unix_time(last_edited + tz.bias * 60, true);
 }
 
-void ProjectListItemControl::set_unsupported_features(PackedStringArray p_features) {
+void ProjectListItem::set_project_version(const String &p_info) {
+	project_version = p_info;
+	project_version_label->set_text(p_info);
+}
+
+void ProjectListItem::set_unsupported_features(PackedStringArray p_features) {
+	unsupported_features = p_features;
+
 	if (p_features.size() > 0) {
 		String tooltip_text = "";
 		bool unknown_version = false;
@@ -322,23 +355,23 @@ void ProjectListItemControl::set_unsupported_features(PackedStringArray p_featur
 						project_version_tooltip_text += vformat(TTR("Opening it will downgrade it to Godot %s.%s."), GODOT_VERSION_MAJOR, GODOT_VERSION_MINOR) + "\n";
 						project_version_tooltip_text += TTR("Downgrading projects is not recommended.") + "\n";
 					}
-					project_different_version->set_focus_mode(FOCUS_ACCESSIBILITY);
-					project_different_version->set_tooltip_text(project_version_tooltip_text);
-					project_different_version->show();
+					project_different_version_rect->set_focus_mode(FOCUS_ACCESSIBILITY);
+					project_different_version_rect->set_tooltip_text(project_version_tooltip_text);
+					project_different_version_rect->show();
 				} else {
-					project_different_version->hide();
+					project_different_version_rect->hide();
 				}
 			} else {
 				if (p_features[i] == "3.x") {
 					version_match_type = VersionMatchType::PROJECT_USES_OLDER_MAJOR;
 					String project_version_tooltip_text = TTR("This project was last edited in a different Godot version: ") + p_features[i] + "\n";
 					project_version_tooltip_text += vformat(TTR("Opening it will upgrade it to Godot %s.%s."), GODOT_VERSION_MAJOR, GODOT_VERSION_MINOR) + "\n";
-					project_different_version->set_focus_mode(FOCUS_ACCESSIBILITY);
-					project_different_version->set_tooltip_text(project_version_tooltip_text);
-					project_different_version->show();
+					project_different_version_rect->set_focus_mode(FOCUS_ACCESSIBILITY);
+					project_different_version_rect->set_tooltip_text(project_version_tooltip_text);
+					project_different_version_rect->show();
 				} else if (p_features[i] == "u-ver") {
 					unknown_version = true;
-					project_different_version->hide();
+					project_different_version_rect->hide();
 				}
 			}
 
@@ -362,29 +395,64 @@ void ProjectListItemControl::set_unsupported_features(PackedStringArray p_featur
 		if (tooltip_text.is_empty()) {
 			return;
 		}
-		project_version->set_tooltip_text(tooltip_text);
-		project_unsupported_features->set_focus_mode(FOCUS_ACCESSIBILITY);
-		project_unsupported_features->set_tooltip_text(tooltip_text);
-		project_unsupported_features->show();
+		project_version_label->set_tooltip_text(tooltip_text);
+		project_unsupported_features_rect->set_focus_mode(FOCUS_ACCESSIBILITY);
+		project_unsupported_features_rect->set_tooltip_text(tooltip_text);
+		project_unsupported_features_rect->show();
 	} else {
-		project_different_version->hide();
-		project_unsupported_features->hide();
+		project_different_version_rect->hide();
+		project_unsupported_features_rect->hide();
 	}
 }
 
-bool ProjectListItemControl::should_load_project_icon() const {
-	return icon_needs_reload;
+void ProjectListItem::update_translatable_fields() {
+	_update_title_label();
+	last_edited_info_label->set_text(get_last_edited_string());
+	set_unsupported_features(unsupported_features);
 }
 
-void ProjectListItemControl::set_selected(bool p_selected, bool p_hide_focus) {
+void ProjectListItem::load_project_icon() {
+	icon_needs_reload = false;
+
+	Ref<Texture2D> default_icon = get_editor_theme_icon(SNAME("DefaultProjectIcon"));
+	project_icon->set_texture(default_icon);
+
+	if (icon_path.is_empty()) {
+		return;
+	}
+
+	const String real_path = icon_path.replace_first("res://", project_path + "/");
+
+	if (!FileAccess::exists(real_path)) {
+		WARN_PRINT(vformat("Icon at path '%s' doesn't exist.", real_path));
+		return;
+	}
+
+	Ref<Image> img;
+	img.instantiate();
+
+	Error err = img->load(real_path);
+	if (err != OK) {
+		return;
+	}
+
+	img->resize(default_icon->get_width(), default_icon->get_height(), Image::INTERPOLATE_LANCZOS);
+
+	Ref<Texture2D> icon = ImageTexture::create_from_image(img);
+	ERR_FAIL_NULL(icon);
+
+	project_icon->set_texture(icon);
+}
+
+void ProjectListItem::set_selected(bool p_selected, bool p_hide_focus) {
 	is_selected = p_selected;
 	is_focus_hidden = is_selected && p_hide_focus;
 	queue_redraw();
 	queue_accessibility_update();
 }
 
-void ProjectListItemControl::set_is_favorite(bool p_favorite) {
-	is_favorite = p_favorite;
+void ProjectListItem::set_favorite(bool p_favorite) {
+	favorite = p_favorite;
 	if (p_favorite) {
 		favorite_button->set_texture_normal(get_editor_theme_icon(SNAME("Favorites")));
 		favorite_button->set_accessibility_name(TTRC("Remove from Favorites"));
@@ -394,10 +462,10 @@ void ProjectListItemControl::set_is_favorite(bool p_favorite) {
 	}
 }
 
-void ProjectListItemControl::set_is_missing(bool p_missing) {
-	project_is_missing = p_missing;
+void ProjectListItem::set_missing(bool p_missing) {
+	missing = p_missing;
 
-	if (project_is_missing) {
+	if (missing) {
 		project_icon->set_modulate(Color(1, 1, 1, 0.5));
 
 		explore_button->set_button_icon(get_editor_theme_icon(SNAME("FileBroken")));
@@ -411,9 +479,14 @@ void ProjectListItemControl::set_is_missing(bool p_missing) {
 		explore_button->set_tooltip_text(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN));
 #endif // defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
 	}
+
+	last_edited_info_label->set_text(get_last_edited_string());
+	_update_title_label();
 }
 
-void ProjectListItemControl::set_is_grayed(bool p_grayed) {
+void ProjectListItem::set_grayed(bool p_grayed) {
+	grayed = p_grayed;
+
 	if (p_grayed) {
 		main_vbox->set_modulate(Color(1, 1, 1, 0.5));
 		// Don't make the icon less prominent if the parent is already grayed out.
@@ -424,10 +497,10 @@ void ProjectListItemControl::set_is_grayed(bool p_grayed) {
 	}
 }
 
-void ProjectListItemControl::set_project_title_autowrap() {
+void ProjectListItem::set_project_title_autowrap() {
 	ProjectList *pl = get_list();
 
-	title_fullsize_cache = project_title->get_size().x;
+	title_fullsize_cache = project_title_label->get_size().x;
 	pl->window_size_cache = get_window()->get_size().x;
 
 	int tag_maxsize = 0;
@@ -454,12 +527,12 @@ void ProjectListItemControl::set_project_title_autowrap() {
 	}
 }
 
-void ProjectListItemControl::resize_project_title(const int p_title_size) {
-	bool autowrap = project_title->get_autowrap_mode() != TextServer::AUTOWRAP_OFF;
+void ProjectListItem::resize_project_title(const int p_title_size) {
+	bool autowrap = project_title_label->get_autowrap_mode() != TextServer::AUTOWRAP_OFF;
 	if (autowrap && p_title_size > title_fullsize_cache + tag_size_cache) {
-		project_title->set_custom_maximum_size(Vector2(-1, -1));
-		project_title->set_custom_minimum_size(Vector2(0, 0));
-		project_title->set_autowrap_mode(TextServer::AUTOWRAP_OFF);
+		project_title_label->set_custom_maximum_size(Vector2(-1, -1));
+		project_title_label->set_custom_minimum_size(Vector2(0, 0));
+		project_title_label->set_autowrap_mode(TextServer::AUTOWRAP_OFF);
 
 		return;
 	}
@@ -472,21 +545,24 @@ void ProjectListItemControl::resize_project_title(const int p_title_size) {
 		int title_maxsize = p_title_size - tag_size_cache;
 		int title_minsize = abs_minsize + tag_maxsize - tag_size_cache;
 
-		project_title->set_custom_maximum_size(Vector2(MAX(title_maxsize, title_minsize), -1));
-		project_title->set_custom_minimum_size(Vector2(MAX(title_maxsize, title_minsize), 0));
-		project_title->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+		project_title_label->set_custom_maximum_size(Vector2(MAX(title_maxsize, title_minsize), -1));
+		project_title_label->set_custom_minimum_size(Vector2(MAX(title_maxsize, title_minsize), 0));
+		project_title_label->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 	}
 }
 
-void ProjectListItemControl::_bind_methods() {
+void ProjectListItem::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("favorite_pressed"));
 	ADD_SIGNAL(MethodInfo("explore_pressed"));
 	ADD_SIGNAL(MethodInfo("request_menu"));
+	ADD_SIGNAL(MethodInfo("tag_pressed", PropertyInfo(Variant::STRING, "tag")));
 }
 
-ProjectListItemControl::ProjectListItemControl() {
+ProjectListItem::ProjectListItem() {
 	set_focus_mode(FocusMode::FOCUS_ALL);
 	set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
+
+	add_theme_constant_override("separation", 10 * EDSCALE);
 
 	// Left spacer.
 	add_child(memnew(Control));
@@ -502,13 +578,18 @@ ProjectListItemControl::ProjectListItemControl() {
 	// This makes the project's "hover" style display correctly when hovering the favorite icon.
 	favorite_button->set_mouse_filter(MOUSE_FILTER_PASS);
 	favorite_box->add_child(favorite_button);
-	favorite_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItemControl::_favorite_button_pressed));
-	favorite_button->connect(SceneStringName(focus_entered), callable_mp(this, &ProjectListItemControl::_update_favorite_button_focus_color));
-	favorite_button->connect(SceneStringName(focus_exited), callable_mp(this, &ProjectListItemControl::_update_favorite_button_focus_color));
+	favorite_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItem::_favorite_button_pressed));
+	favorite_button->connect(SceneStringName(focus_entered), callable_mp(this, &ProjectListItem::_update_favorite_button_focus_color));
+	favorite_button->connect(SceneStringName(focus_exited), callable_mp(this, &ProjectListItem::_update_favorite_button_focus_color));
 
 	project_icon = memnew(TextureRect);
 	project_icon->set_name("ProjectIcon");
 	project_icon->set_v_size_flags(SIZE_SHRINK_CENTER);
+	// The default project icon is 128×128 to look crisp on hiDPI displays,
+	// but we want the actual displayed size to be 64×64 on loDPI displays.
+	project_icon->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+	project_icon->set_custom_minimum_size(Size2(64, 64) * EDSCALE);
+	project_icon->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
 	add_child(project_icon);
 
 	main_vbox = memnew(VBoxContainer);
@@ -525,11 +606,11 @@ ProjectListItemControl::ProjectListItemControl() {
 		HBoxContainer *title_hb = memnew(HBoxContainer);
 		main_vbox->add_child(title_hb);
 
-		project_title = memnew(Label);
-		project_title->set_focus_mode(FOCUS_ACCESSIBILITY);
-		project_title->set_name("ProjectName");
-		project_title->set_h_size_flags(Control::SIZE_FILL);
-		title_hb->add_child(project_title);
+		project_title_label = memnew(Label);
+		project_title_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+		project_title_label->set_name("ProjectName");
+		project_title_label->set_h_size_flags(Control::SIZE_FILL);
+		title_hb->add_child(project_title_label);
 
 		tag_container = memnew(HFlowContainer);
 		tag_container->set_alignment(FlowContainer::ALIGNMENT_END);
@@ -550,43 +631,43 @@ ProjectListItemControl::ProjectListItemControl() {
 		explore_button->set_tooltip_text(OS::get_singleton()->get_platform_string(OS::PLATFORM_STRING_FILE_MANAGER_OPEN));
 		explore_button->set_flat(true);
 		path_hb->add_child(explore_button);
-		explore_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItemControl::_explore_button_pressed));
+		explore_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItem::_explore_button_pressed));
 
-		project_path = memnew(Label);
-		project_path->set_name("ProjectPath");
-		project_path->set_focus_mode(FOCUS_ACCESSIBILITY);
-		project_path->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_FILE);
-		project_path->set_clip_text(true);
-		project_path->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-		project_path->set_modulate(Color(1, 1, 1, 0.5));
-		path_hb->add_child(project_path);
+		project_path_label = memnew(Label);
+		project_path_label->set_name("ProjectPath");
+		project_path_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+		project_path_label->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_FILE);
+		project_path_label->set_clip_text(true);
+		project_path_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		project_path_label->set_modulate(Color(1, 1, 1, 0.5));
+		path_hb->add_child(project_path_label);
 
-		project_unsupported_features = memnew(TextureRect);
-		project_unsupported_features->set_name("ProjectUnsupportedFeatures");
-		project_unsupported_features->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
-		path_hb->add_child(project_unsupported_features);
-		project_unsupported_features->hide();
+		project_unsupported_features_rect = memnew(TextureRect);
+		project_unsupported_features_rect->set_name("ProjectUnsupportedFeatures");
+		project_unsupported_features_rect->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
+		path_hb->add_child(project_unsupported_features_rect);
+		project_unsupported_features_rect->hide();
 
-		project_different_version = memnew(TextureRect);
-		project_different_version->set_name("ProjectDifferentVersion");
-		project_different_version->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
-		path_hb->add_child(project_different_version);
-		project_different_version->hide();
+		project_different_version_rect = memnew(TextureRect);
+		project_different_version_rect->set_name("ProjectDifferentVersion");
+		project_different_version_rect->set_stretch_mode(TextureRect::STRETCH_KEEP_CENTERED);
+		path_hb->add_child(project_different_version_rect);
+		project_different_version_rect->hide();
 
-		project_version = memnew(Label);
-		project_version->set_focus_mode(FOCUS_ACCESSIBILITY);
-		project_version->set_name("ProjectVersion");
-		project_version->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-		path_hb->add_child(project_version);
+		project_version_label = memnew(Label);
+		project_version_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+		project_version_label->set_name("ProjectVersion");
+		project_version_label->set_mouse_filter(Control::MOUSE_FILTER_PASS);
+		path_hb->add_child(project_version_label);
 
-		last_edited_info = memnew(Label);
-		last_edited_info->set_focus_mode(FOCUS_ACCESSIBILITY);
-		last_edited_info->set_name("LastEditedInfo");
-		last_edited_info->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-		last_edited_info->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
-		last_edited_info->set_tooltip_text(TTRC("Last edited timestamp"));
-		last_edited_info->set_modulate(Color(1, 1, 1, 0.5));
-		path_hb->add_child(last_edited_info);
+		last_edited_info_label = memnew(Label);
+		last_edited_info_label->set_focus_mode(FOCUS_ACCESSIBILITY);
+		last_edited_info_label->set_name("LastEditedInfo");
+		last_edited_info_label->set_mouse_filter(Control::MOUSE_FILTER_PASS);
+		last_edited_info_label->set_tooltip_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
+		last_edited_info_label->set_tooltip_text(TTRC("Last edited timestamp"));
+		last_edited_info_label->set_modulate(Color(1, 1, 1, 0.5));
+		path_hb->add_child(last_edited_info_label);
 	}
 
 	if (DisplayServer::get_singleton()->is_touchscreen_available()) {
@@ -595,45 +676,36 @@ ProjectListItemControl::ProjectListItemControl() {
 		touch_menu_button->set_v_size_flags(SIZE_SHRINK_CENTER);
 		add_child(touch_menu_button);
 		touch_menu_button->set_mouse_filter(MOUSE_FILTER_PASS);
-		touch_menu_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItemControl::_request_menu));
+		touch_menu_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectListItem::_request_menu));
 	}
 
 	// Right spacer.
 	add_child(memnew(Control));
 }
 
-struct ProjectListComparator {
+struct ProjectListItemComparator {
 	ProjectList::FilterOption order_option = ProjectList::FilterOption::EDIT_DATE;
 
 	// operator<
-	_FORCE_INLINE_ bool operator()(const ProjectList::Item &a, const ProjectList::Item &b) const {
-		if (a.favorite && !b.favorite) {
+	_FORCE_INLINE_ bool operator()(const ProjectListItem *a, const ProjectListItem *b) const {
+		if (a->is_favorite() && !b->is_favorite()) {
 			return true;
 		}
-		if (b.favorite && !a.favorite) {
+		if (b->is_favorite() && !a->is_favorite()) {
 			return false;
 		}
 		switch (order_option) {
 			case ProjectList::PATH:
-				return a.path < b.path;
+				return a->get_project_path() < b->get_project_path();
 			case ProjectList::EDIT_DATE:
-				return a.last_edited > b.last_edited;
+				return a->get_last_edited() > b->get_last_edited();
 			case ProjectList::TAGS:
-				return a.tag_sort_string < b.tag_sort_string;
+				return a->get_tag_sort_string() < b->get_tag_sort_string();
 			default:
-				return a.project_name < b.project_name;
+				return a->get_project_title() < b->get_project_title();
 		}
 	}
 };
-
-String ProjectList::Item::get_last_edited_string() const {
-	if (missing) {
-		return TTR("Missing Date");
-	}
-
-	OS::TimeZoneInfo tz = OS::get_singleton()->get_time_zone_info();
-	return Time::get_singleton()->get_datetime_string_from_unix_time(last_edited + tz.bias * 60, true);
-}
 
 // Helpers.
 
@@ -647,10 +719,8 @@ void ProjectList::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_ready()) {
-				for (const Item &item : _projects) {
-					_update_project_control_translatable_fields(item);
-				}
-				update_dock_menu();
+				// Needs to run after ProjectListItems update their data.
+				callable_mp(this, &ProjectList::update_dock_menu).call_deferred();
 			}
 		} break;
 
@@ -663,12 +733,13 @@ void ProjectList::_notification(int p_what) {
 		case NOTIFICATION_PROCESS: {
 			// Load icons as a coroutine to speed up launch when you have hundreds of projects.
 			if (_icon_load_index < _projects.size()) {
-				Item &item = _projects.write[_icon_load_index];
-				if (item.control->should_load_project_icon()) {
-					_load_project_icon(_icon_load_index);
+				while (_icon_load_index < _projects.size()) {
+					_icon_load_index++;
+					if (_projects[_icon_load_index - 1]->should_load_project_icon()) {
+						_projects[_icon_load_index - 1]->load_project_icon();
+						break;
+					}
 				}
-				_icon_load_index++;
-
 				// Scan directories in thread to avoid blocking the window.
 			} else if (scan_data && scan_data->scan_in_progress.is_set()) {
 				// Wait for the thread.
@@ -722,16 +793,14 @@ void ProjectList::_scan_finished() {
 	}
 
 	for (const String &E : scan_data->found_projects) {
-		add_project(E, false);
+		add_project(E, false, false, true);
 	}
 	memdelete(scan_data);
 	scan_data = nullptr;
 
+	sort_projects();
 	save_config();
-
-	if (ProjectManager::get_singleton()->is_initialized()) {
-		update_project_list();
-	}
+	set_v_scroll(0);
 }
 
 // Initialization & loading.
@@ -758,7 +827,7 @@ void ProjectList::_migrate_config() {
 
 		String favoriteKey = "favorite_projects/" + property_key.get_slicec('/', 1);
 		bool favorite = EditorSettings::get_singleton()->has_setting(favoriteKey);
-		add_project(path, favorite);
+		_config.set_value(path, "favorite", favorite);
 		if (favorite) {
 			EditorSettings::get_singleton()->erase(favoriteKey);
 		}
@@ -772,9 +841,9 @@ void ProjectList::save_config() {
 	_config.save(_config_path);
 }
 
-// Load project data from p_property_key and return it in a ProjectList::Item.
+// Load project data from p_property_key and return it in a ProjectListItem.
 // p_favorite is passed directly into the Item.
-ProjectList::Item ProjectList::load_project_data(const String &p_path, bool p_favorite) {
+ProjectListItem *ProjectList::load_project_data(const String &p_path, bool p_favorite) {
 	String conf = p_path.path_join("project.godot");
 	bool grayed = false;
 	bool missing = false;
@@ -884,7 +953,22 @@ ProjectList::Item ProjectList::load_project_data(const String &p_path, bool p_fa
 	String recovery_mode_lock_file = OS::get_singleton()->get_user_data_dir(user_dir).path_join(".recovery_mode_lock");
 	recovery_mode = FileAccess::exists(recovery_mode_lock_file);
 
-	return Item(project_name, description, project_version, tags, p_path, icon, main_scene, unsupported_features, last_edited, p_favorite, grayed, missing, recovery_mode, config_version);
+	ProjectListItem *item = memnew(ProjectListItem);
+	item->set_project_title(project_name);
+	item->set_project_description(description);
+	item->set_project_version(project_version);
+	item->set_tags(tags);
+	item->set_project_path(p_path);
+	item->icon_path = icon;
+	item->main_scene = main_scene;
+	item->set_unsupported_features(unsupported_features);
+	item->set_last_edited(last_edited);
+	item->set_favorite(p_favorite);
+	item->set_grayed(grayed);
+	item->set_missing(missing);
+	item->recovery_mode = recovery_mode;
+	item->config_version = config_version;
+	return item;
 }
 
 void ProjectList::_update_icons_async() {
@@ -892,68 +976,16 @@ void ProjectList::_update_icons_async() {
 	set_process(true);
 }
 
-void ProjectList::_load_project_icon(int p_index) {
-	Item &item = _projects.write[p_index];
-
-	Ref<Texture2D> default_icon = get_editor_theme_icon(SNAME("DefaultProjectIcon"));
-	Ref<Texture2D> icon;
-	if (!item.icon.is_empty()) {
-		Ref<Image> img;
-		img.instantiate();
-		Error err = img->load(item.icon.replace_first("res://", item.path + "/"));
-		if (err == OK) {
-			img->resize(default_icon->get_width(), default_icon->get_height(), Image::INTERPOLATE_LANCZOS);
-			icon = ImageTexture::create_from_image(img);
-		}
-	}
-	if (icon.is_null()) {
-		icon = default_icon;
-	}
-
-	item.control->set_project_icon(icon);
-}
-
 // Project list updates.
 
-void ProjectList::update_project_list() {
-	// This is a full, hard reload of the list. Don't call this unless really required, it's expensive.
-	// If you have 150 projects, it may read through 150 files on your disk at once + load 150 icons.
-	// FIXME: Does it really have to be a full, hard reload? Runtime updates should be made much cheaper.
-
-	if (ProjectManager::get_singleton()->is_initialized()) {
-		// Clear whole list
-		for (int i = 0; i < _projects.size(); ++i) {
-			Item &project = _projects.write[i];
-			CRASH_COND(project.control == nullptr);
-
-			memdelete(project.control); // Why not queue_free()?
-		}
-
-		_projects.clear();
-		_last_clicked = "";
-		_selected_project_paths.clear();
-
-		load_project_list();
-	}
-
-	// Create controls
-	for (int i = 0; i < _projects.size(); ++i) {
-		_create_project_item_control(i);
-	}
-
-	sort_projects();
-	_update_icons_async();
-	update_dock_menu();
-
-	set_v_scroll(0);
-	emit_signal(SNAME(SIGNAL_LIST_CHANGED));
-	queue_accessibility_update();
-}
-
 void ProjectList::sort_projects() {
-	SortArray<Item, ProjectListComparator> sorter;
+	SortArray<ProjectListItem *, ProjectListItemComparator> sorter;
 	sorter.compare.order_option = _order_option;
-	sorter.sort(_projects.ptrw(), _projects.size());
+	sorter.sort(_projects.ptr(), _projects.size());
+
+	for (unsigned int i = 0; i < _projects.size(); i++) {
+		project_list_vbox->move_child(_projects[i], i);
+	}
 
 	String search_term;
 	PackedStringArray tags;
@@ -975,44 +1007,38 @@ void ProjectList::sort_projects() {
 		}
 	}
 
-	for (int i = 0; i < _projects.size(); ++i) {
-		Item &item = _projects.write[i];
-
+	for (ProjectListItem *item : _projects) {
 		bool item_visible = true;
 		if (!_search_term.is_empty()) {
 			String search_path;
 			if (search_term.contains_char('/')) {
 				// Search path will match the whole path
-				search_path = item.path;
+				search_path = item->get_project_path();
 			} else {
 				// Search path will only match the last path component to make searching more strict
-				search_path = item.path.get_file();
+				search_path = item->get_project_path().get_file();
 			}
 
 			bool missing_tags = false;
 			for (const String &tag : tags) {
-				if (!item.tags.has(tag)) {
+				if (!item->get_tags().has(tag)) {
 					missing_tags = true;
 					break;
 				}
 			}
 
 			// When searching, display projects whose name or path contain the search term and whose tags match the searched tags.
-			item_visible = !missing_tags && (search_term.is_empty() || item.project_name.containsn(search_term) || search_path.containsn(search_term));
+			item_visible = !missing_tags && (search_term.is_empty() || item->get_project_title().containsn(search_term) || search_path.containsn(search_term));
 		}
 
-		item.control->set_visible(item_visible);
-	}
-
-	for (int i = 0; i < _projects.size(); ++i) {
-		Item &item = _projects.write[i];
-		item.control->get_parent()->move_child(item.control, i);
+		item->set_visible(item_visible);
 	}
 
 	// Rewind the coroutine because order of projects changed
 	_update_icons_async();
 	update_dock_menu();
 	queue_accessibility_update();
+	emit_signal(SNAME(SIGNAL_LIST_CHANGED));
 }
 
 int ProjectList::get_project_count() const {
@@ -1061,13 +1087,22 @@ void ProjectList::find_projects_multiple(const PackedStringArray &p_paths) {
 }
 
 void ProjectList::load_project_list() {
+	_last_clicked = "";
+	_selected_project_paths.clear();
+
+	for (ProjectListItem *E : _projects) {
+		memdelete(E);
+	}
+	_projects.clear();
+
 	_config.load(_config_path);
 	Vector<String> sections = _config.get_sections();
 
 	for (const String &path : sections) {
 		bool favorite = _config.get_value(path, "favorite", false);
-		_projects.push_back(load_project_data(path, favorite));
+		add_project(path, favorite, false, false);
 	}
+	sort_projects();
 }
 
 void ProjectList::_scan_folder_recursive(const String &p_path, List<String> *r_projects, const SafeFlag &p_scan_active) {
@@ -1098,17 +1133,44 @@ void ProjectList::_scan_folder_recursive(const String &p_path, List<String> *r_p
 
 // Project list items.
 
-void ProjectList::add_project(const String &dir_path, bool favorite) {
-	if (!_config.has_section(dir_path)) {
-		_config.set_value(dir_path, "favorite", favorite);
+void ProjectList::add_project(const String &p_dir_path, bool p_favorite, bool p_sort_projects, bool p_check_duplicate) {
+	if (!_config.has_section(p_dir_path)) {
+		_config.set_value(p_dir_path, "favorite", p_favorite);
 	}
+
+	if (p_check_duplicate) {
+		for (const ProjectListItem *E : _projects) {
+			if (E->get_project_path() == p_dir_path) {
+				// Continuing would result in a duplicate.
+				return;
+			}
+		}
+	}
+
+	ProjectListItem *item = load_project_data(p_dir_path, p_favorite);
+
+	item->connect(SceneStringName(gui_input), callable_mp(this, &ProjectList::_list_item_input).bind(item));
+	item->connect("favorite_pressed", callable_mp(this, &ProjectList::_on_favorite_pressed).bind(item));
+#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
+	item->connect("explore_pressed", callable_mp(this, &ProjectList::_on_explore_pressed).bind(p_dir_path));
+#endif
+	item->connect("request_menu", callable_mp(this, &ProjectList::_open_menu).bind(item));
+	item->connect("tag_pressed", callable_mp(this, &ProjectList::add_search_tag));
+
+	_projects.push_back(item);
+	project_list_vbox->add_child(item);
+
+	if (p_sort_projects) {
+		sort_projects();
+	}
+
 	queue_accessibility_update();
 }
 
 void ProjectList::set_project_version(const String &p_project_path, int p_version) {
-	for (ProjectList::Item &E : _projects) {
-		if (E.path == p_project_path) {
-			E.version = p_version;
+	for (ProjectListItem *E : _projects) {
+		if (E->get_project_path() == p_project_path) {
+			E->config_version = p_version;
 			break;
 		}
 	}
@@ -1125,14 +1187,10 @@ int ProjectList::refresh_project(const String &dir_path) {
 
 	bool was_selected = _selected_project_paths.has(dir_path);
 
-	int temp_title_index = -1;
-
 	// Remove item in any case
-	for (int i = 0; i < _projects.size(); ++i) {
-		const Item &existing_item = _projects[i];
-		if (existing_item.path == dir_path) {
-			temp_title_index = existing_item.project_title_index;
-
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		ProjectListItem *E = _projects[i];
+		if (E->get_project_path() == dir_path) {
 			_remove_project(i, false);
 			break;
 		}
@@ -1141,22 +1199,14 @@ int ProjectList::refresh_project(const String &dir_path) {
 	int index = -1;
 	if (should_be_in_list) {
 		// Recreate it with updated info
+		add_project(dir_path, is_favorite, true, false);
 
-		Item item = load_project_data(dir_path, is_favorite);
-
-		item.project_title_index = temp_title_index;
-		_projects.push_back(item);
-		_create_project_item_control(_projects.size() - 1);
-
-		sort_projects();
-
-		for (int i = 0; i < _projects.size(); ++i) {
-			if (_projects[i].path == dir_path) {
+		for (unsigned int i = 0; i < _projects.size(); ++i) {
+			if (_projects[i]->get_project_path() == dir_path) {
+				_projects[i]->load_project_icon();
 				if (was_selected) {
-					ensure_project_visible(i);
+					_projects[i]->grab_focus(true);
 				}
-				_load_project_icon(i);
-
 				index = i;
 				break;
 			}
@@ -1166,9 +1216,9 @@ int ProjectList::refresh_project(const String &dir_path) {
 	return index;
 }
 
-int ProjectList::get_index(const ProjectListItemControl *p_control) const {
-	for (int i = 0; i < _projects.size(); ++i) {
-		if (_projects[i].control == p_control) {
+int ProjectList::get_index(const ProjectListItem *p_item) const {
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		if (_projects[i] == p_item) {
 			return i;
 		}
 	}
@@ -1176,59 +1226,17 @@ int ProjectList::get_index(const ProjectListItemControl *p_control) const {
 }
 
 void ProjectList::ensure_project_visible(int p_index) {
-	const Item &item = _projects[p_index];
+	ProjectListItem *item = _projects[p_index];
 	// Since follow focus is enabled.
-	item.control->grab_focus(true);
-}
-
-void ProjectList::_create_project_item_control(int p_index) {
-	// Will be added last in the list, so make sure indexes match
-	ERR_FAIL_COND(p_index != project_list_vbox->get_child_count());
-
-	Item &item = _projects.write[p_index];
-	ERR_FAIL_COND(item.control != nullptr); // Already created
-
-	ProjectListItemControl *hb = memnew(ProjectListItemControl);
-	item.control = hb;
-
-	hb->add_theme_constant_override("separation", 10 * EDSCALE);
-
-	_update_project_control_translatable_fields(item);
-
-	hb->set_project_path(item.path);
-	hb->set_tooltip_text(item.description);
-	hb->set_tags(item.tags, this);
-	hb->set_project_version(item.project_version);
-
-	hb->set_is_favorite(item.favorite);
-	hb->set_is_missing(item.missing);
-	hb->set_is_grayed(item.grayed);
-
-	hb->connect(SceneStringName(gui_input), callable_mp(this, &ProjectList::_list_item_input).bind(hb));
-	hb->connect("favorite_pressed", callable_mp(this, &ProjectList::_on_favorite_pressed).bind(hb));
-
-#if !defined(ANDROID_ENABLED) && !defined(WEB_ENABLED)
-	hb->connect("explore_pressed", callable_mp(this, &ProjectList::_on_explore_pressed).bind(item.path));
-#endif
-	hb->connect("request_menu", callable_mp(this, &ProjectList::_open_menu).bind(hb));
-
-	project_list_vbox->add_child(hb);
-}
-
-void ProjectList::_update_project_control_translatable_fields(const Item &item) {
-	ProjectListItemControl *control = item.control;
-
-	control->set_project_title(!item.missing ? item.project_name : TTR("Missing Project"));
-	control->set_last_edited_info(item.get_last_edited_string());
-	control->set_unsupported_features(item.unsupported_features.duplicate());
+	item->grab_focus(true);
 }
 
 void ProjectList::_toggle_project(int p_index) {
 	// This methods adds to the selection or removes from the
 	// selection.
-	Item &item = _projects.write[p_index];
+	const ProjectListItem *item = _projects[p_index];
 
-	if (_selected_project_paths.has(item.path)) {
+	if (_selected_project_paths.has(item->get_project_path())) {
 		_deselect_project_nocheck(p_index);
 	} else {
 		_select_project_nocheck(p_index);
@@ -1236,21 +1244,21 @@ void ProjectList::_toggle_project(int p_index) {
 }
 
 void ProjectList::_remove_project(int p_index, bool p_update_config) {
-	const Item item = _projects[p_index]; // Take a copy
+	ProjectListItem *item = _projects[p_index];
 
-	_selected_project_paths.erase(item.path);
+	_selected_project_paths.erase(item->get_project_path());
 
-	if (_last_clicked == item.path) {
+	if (_last_clicked == item->get_project_path()) {
 		_last_clicked = "";
 	}
 
-	memdelete(item.control);
-	_projects.remove_at(p_index);
-
 	if (p_update_config) {
-		_config.erase_section(item.path);
+		_config.erase_section(item->get_project_path());
 		// Not actually saving the file, in case you are doing more changes to settings
 	}
+
+	memdelete(item);
+	_projects.remove_at(p_index);
 
 	queue_accessibility_update();
 	update_dock_menu();
@@ -1258,17 +1266,17 @@ void ProjectList::_remove_project(int p_index, bool p_update_config) {
 
 void ProjectList::_list_item_input(const Ref<InputEvent> &p_ev, Control *p_hb) {
 	Ref<InputEventMouseButton> mb = p_ev;
-	int clicked_index = p_hb->get_index();
-	const Item &clicked_project = _projects[clicked_index];
+	const ProjectListItem *clicked_project = Object::cast_to<ProjectListItem>(p_hb);
+	int clicked_index = get_index(clicked_project);
 
 	if (mb.is_valid() && mb->is_pressed()) {
 		if (mb->get_button_index() == MouseButton::LEFT) {
-			if (mb->is_shift_pressed() && _selected_project_paths.size() > 0 && !_last_clicked.is_empty() && clicked_project.path != _last_clicked) {
+			if (mb->is_shift_pressed() && _selected_project_paths.size() > 0 && !_last_clicked.is_empty() && clicked_project->get_project_path() != _last_clicked) {
 				int anchor_index = -1;
-				for (int i = 0; i < _projects.size(); ++i) {
-					const Item &p = _projects[i];
-					if (p.path == _last_clicked) {
-						anchor_index = p.control->get_index();
+				for (unsigned int i = 0; i < _projects.size(); ++i) {
+					const ProjectListItem *p = _projects[i];
+					if (p->get_project_path() == _last_clicked) {
+						anchor_index = i;
 						break;
 					}
 				}
@@ -1279,7 +1287,7 @@ void ProjectList::_list_item_input(const Ref<InputEvent> &p_ev, Control *p_hb) {
 				_toggle_project(clicked_index);
 
 			} else {
-				_last_clicked = clicked_project.path;
+				_last_clicked = clicked_project->get_project_path();
 				select_project(clicked_index, true);
 			}
 
@@ -1306,7 +1314,7 @@ void ProjectList::_list_item_input(const Ref<InputEvent> &p_ev, Control *p_hb) {
 				accept_event();
 			} break;
 			case Key::E: {
-				_on_explore_pressed(clicked_project.path);
+				_on_explore_pressed(clicked_project->get_project_path());
 				accept_event();
 			} break;
 			case Key::F: {
@@ -1323,28 +1331,22 @@ void ProjectList::_list_item_input(const Ref<InputEvent> &p_ev, Control *p_hb) {
 }
 
 void ProjectList::_on_favorite_pressed(Node *p_hb) {
-	ProjectListItemControl *control = Object::cast_to<ProjectListItemControl>(p_hb);
+	ProjectListItem *item = Object::cast_to<ProjectListItem>(p_hb);
 
-	int index = control->get_index();
-	Item item = _projects.write[index]; // Take copy
+	item->set_favorite(!item->is_favorite());
 
-	item.favorite = !item.favorite;
-
-	_config.set_value(item.path, "favorite", item.favorite);
+	_config.set_value(item->get_project_path(), "favorite", item->is_favorite());
 	save_config();
 
-	_projects.write[index] = item;
-
-	control->set_is_favorite(item.favorite);
-
+	const int index_before_sort = get_index(item);
 	sort_projects();
 
 	// As controls are sorted, the calls are delayed in case follow focus does not take effect.
 	if (Input::get_singleton()->is_key_pressed(Key::ALT)) {
-		callable_mp((ScrollContainer *)this, &ScrollContainer::ensure_control_visible).call_deferred(control);
+		callable_mp((ScrollContainer *)this, &ScrollContainer::ensure_control_visible).call_deferred(item);
 	} else {
 		// Do not follow the control when toggling.
-		callable_mp(this, &ProjectList::ensure_project_visible).call_deferred(index);
+		callable_mp(this, &ProjectList::ensure_project_visible).call_deferred(index_before_sort);
 	}
 
 	update_dock_menu();
@@ -1355,8 +1357,7 @@ void ProjectList::_on_explore_pressed(const String &p_path) {
 }
 
 void ProjectList::_open_menu(const Vector2 &p_at, Control *p_hb) {
-	int clicked_index = p_hb->get_index();
-	const Item &clicked_project = _projects[clicked_index];
+	ProjectListItem *item = Object::cast_to<ProjectListItem>(p_hb);
 
 	if (!project_context_menu) {
 		project_context_menu = memnew(PopupMenu);
@@ -1378,7 +1379,7 @@ void ProjectList::_open_menu(const Vector2 &p_at, Control *p_hb) {
 		project_context_menu->connect(SceneStringName(id_pressed), callable_mp(this, &ProjectList::_menu_option));
 		_update_menu_icons();
 	}
-	clicked_project.control->grab_focus(true);
+	item->grab_focus(true);
 
 	for (int id : Vector<int>{
 				 MENU_EDIT,
@@ -1391,7 +1392,7 @@ void ProjectList::_open_menu(const Vector2 &p_at, Control *p_hb) {
 				 MENU_RENAME,
 				 MENU_MANAGE_TAGS,
 				 MENU_DUPLICATE }) {
-		project_context_menu->set_item_disabled(project_context_menu->get_item_index(id), clicked_project.missing);
+		project_context_menu->set_item_disabled(project_context_menu->get_item_index(id), item->is_missing());
 	}
 
 	project_context_menu->set_position(p_hb->get_screen_position() + p_at);
@@ -1421,26 +1422,27 @@ void ProjectList::_update_menu_icons() {
 // Project list selection.
 
 void ProjectList::_clear_project_selection() {
-	Vector<Item> previous_selected_items = get_selected_projects();
+	LocalVector<ProjectListItem *> previous_selected_items = get_selected_projects();
 	_selected_project_paths.clear();
 
-	for (int i = 0; i < previous_selected_items.size(); ++i) {
-		previous_selected_items[i].control->set_selected(false);
+	for (ProjectListItem *E : previous_selected_items) {
+		E->set_selected(false);
 	}
+
 	queue_accessibility_update();
 }
 
 void ProjectList::_select_project_nocheck(int p_index, bool p_hide_focus) {
-	Item &item = _projects.write[p_index];
-	_selected_project_paths.insert(item.path);
-	item.control->set_selected(true, p_hide_focus);
+	ProjectListItem *item = _projects[p_index];
+	_selected_project_paths.insert(item->get_project_path());
+	item->set_selected(true, p_hide_focus);
 	queue_accessibility_update();
 }
 
 void ProjectList::_deselect_project_nocheck(int p_index) {
-	Item &item = _projects.write[p_index];
-	_selected_project_paths.erase(item.path);
-	item.control->set_selected(false);
+	ProjectListItem *item = _projects[p_index];
+	_selected_project_paths.erase(item->get_project_path());
+	item->set_selected(false);
 	queue_accessibility_update();
 }
 
@@ -1474,8 +1476,8 @@ void ProjectList::deselect_project(int p_index) {
 void ProjectList::select_first_visible_project() {
 	_clear_project_selection();
 
-	for (int i = 0; i < _projects.size(); i++) {
-		if (_projects[i].control->is_visible()) {
+	for (unsigned int i = 0; i < _projects.size(); i++) {
+		if (_projects[i]->is_visible()) {
 			_select_project_nocheck(i);
 			break;
 		}
@@ -1483,32 +1485,33 @@ void ProjectList::select_first_visible_project() {
 }
 
 void ProjectList::deselect_all_visible_projects() {
-	for (int i = 0; i < _projects.size(); i++) {
-		if (_projects[i].control->is_visible()) {
+	for (unsigned int i = 0; i < _projects.size(); i++) {
+		if (_projects[i]->is_visible()) {
 			_deselect_project_nocheck(i);
 		}
 	}
 }
 
 void ProjectList::select_all_visible_projects() {
-	for (int i = 0; i < _projects.size(); i++) {
-		if (_projects[i].control->is_visible()) {
+	for (unsigned int i = 0; i < _projects.size(); i++) {
+		if (_projects[i]->is_visible()) {
 			_select_project_nocheck(i);
 		}
 	}
 }
 
-Vector<ProjectList::Item> ProjectList::get_selected_projects() const {
-	Vector<Item> items;
+LocalVector<ProjectListItem *> ProjectList::get_selected_projects() const {
+	LocalVector<ProjectListItem *> items;
 	if (_selected_project_paths.is_empty()) {
 		return items;
 	}
 	items.resize(_selected_project_paths.size());
-	int j = 0;
-	for (int i = 0; i < _projects.size(); ++i) {
-		const Item &item = _projects[i];
-		if (_selected_project_paths.has(item.path)) {
-			items.write[j++] = item;
+	unsigned int j = 0;
+	for (ProjectListItem *item : _projects) {
+		if (_selected_project_paths.has(item->get_project_path())) {
+			ERR_FAIL_INDEX_V(j, _selected_project_paths.size(), items);
+			items[j] = item;
+			j++;
 		}
 	}
 	ERR_FAIL_COND_V(j != items.size(), items);
@@ -1533,8 +1536,8 @@ int ProjectList::get_single_selected_index() const {
 		// Multiple selected, consider the last clicked one as "main"
 		key = _last_clicked;
 	}
-	for (int i = 0; i < _projects.size(); ++i) {
-		if (_projects[i].path == key) {
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		if (_projects[i]->get_project_path() == key) {
 			return i;
 		}
 	}
@@ -1546,18 +1549,18 @@ void ProjectList::erase_selected_projects(bool p_delete_project_contents) {
 		return;
 	}
 
-	for (int i = 0; i < _projects.size(); ++i) {
-		Item &item = _projects.write[i];
-		if (_selected_project_paths.has(item.path) && item.control->is_visible()) {
-			_config.erase_section(item.path);
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		ProjectListItem *item = _projects[i];
+		if (_selected_project_paths.has(item->get_project_path()) && item->is_visible()) {
+			_config.erase_section(item->get_project_path());
 
 			// Comment out for now until we have a better warning system to
 			// ensure users delete their project only.
 			//if (p_delete_project_contents) {
-			//	OS::get_singleton()->move_to_trash(item.path);
+			//	OS::get_singleton()->move_to_trash(item->get_project_path());
 			//}
 
-			memdelete(item.control);
+			memdelete(item);
 			_projects.remove_at(i);
 			--i;
 		}
@@ -1581,16 +1584,16 @@ void ProjectList::resize_project_titles() {
 	window_size_cache = window_size;
 
 	title_size_cache += difference;
-	for (Item &item : _projects) {
-		item.control->resize_project_title(title_size_cache);
+	for (ProjectListItem *item : _projects) {
+		item->resize_project_title(title_size_cache);
 	}
 }
 
 // Missing projects.
 
 bool ProjectList::is_any_project_missing() const {
-	for (int i = 0; i < _projects.size(); ++i) {
-		if (_projects[i].missing) {
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		if (_projects[i]->is_missing()) {
 			return true;
 		}
 	}
@@ -1605,10 +1608,10 @@ void ProjectList::erase_missing_projects() {
 	int deleted_count = 0;
 	int remaining_count = 0;
 
-	for (int i = 0; i < _projects.size(); ++i) {
-		const Item &item = _projects[i];
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		const ProjectListItem *item = _projects[i];
 
-		if (item.missing) {
+		if (item->is_missing()) {
 			_remove_project(i, true);
 			--i;
 			++deleted_count;
@@ -1666,9 +1669,9 @@ void ProjectList::update_dock_menu() {
 
 	int favs_added = 0;
 	int total_added = 0;
-	for (int i = 0; i < _projects.size(); ++i) {
-		if (!_projects[i].grayed && !_projects[i].missing) {
-			if (_projects[i].favorite) {
+	for (unsigned int i = 0; i < _projects.size(); ++i) {
+		if (!_projects[i]->is_grayed() && !_projects[i]->is_missing()) {
+			if (_projects[i]->is_favorite()) {
 				favs_added++;
 			} else {
 				if (favs_added != 0) {
@@ -1676,7 +1679,7 @@ void ProjectList::update_dock_menu() {
 				}
 				favs_added = 0;
 			}
-			NativeMenu::get_singleton()->add_item(dock_rid, _projects[i].project_name + " ( " + _projects[i].path + " )", callable_mp(this, &ProjectList::_global_menu_open_project), Callable(), i);
+			NativeMenu::get_singleton()->add_item(dock_rid, _projects[i]->get_project_title() + " ( " + _projects[i]->get_project_path() + " )", callable_mp(this, &ProjectList::_global_menu_open_project), Callable(), i);
 			total_added++;
 		}
 	}
@@ -1695,8 +1698,8 @@ void ProjectList::_global_menu_new_window(const Variant &p_tag) {
 void ProjectList::_global_menu_open_project(const Variant &p_tag) {
 	int idx = (int)p_tag;
 
-	if (idx >= 0 && idx < _projects.size()) {
-		String conf = _projects[idx].path.path_join("project.godot");
+	if (idx >= 0 && idx < (int)_projects.size()) {
+		String conf = _projects[idx]->get_project_path().path_join("project.godot");
 		List<String> args;
 		args.push_back(conf);
 		OS::get_singleton()->create_instance(args);

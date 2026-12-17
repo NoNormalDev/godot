@@ -32,44 +32,51 @@
 
 #include "core/io/config_file.h"
 #include "scene/gui/box_container.h"
+#include "scene/gui/label.h"
 #include "scene/gui/scroll_container.h"
 
 class AcceptDialog;
 class Button;
 class HFlowContainer;
-class Label;
 class PopupMenu;
 class ProjectList;
 class TextureButton;
 class TextureRect;
 
-class ProjectListItemControl : public HBoxContainer {
-	GDCLASS(ProjectListItemControl, HBoxContainer)
+class ProjectListItem : public HBoxContainer {
+	GDCLASS(ProjectListItem, HBoxContainer)
 
 	VBoxContainer *main_vbox = nullptr;
 	TextureButton *favorite_button = nullptr;
 	Button *explore_button = nullptr;
 
 	TextureRect *project_icon = nullptr;
-	Label *project_title = nullptr;
-	Label *project_path = nullptr;
-	Label *last_edited_info = nullptr;
-	Label *project_version = nullptr;
-	TextureRect *project_unsupported_features = nullptr;
-	TextureRect *project_different_version = nullptr;
+	Label *project_title_label = nullptr;
+	Label *project_path_label = nullptr;
+	Label *last_edited_info_label = nullptr;
+	Label *project_version_label = nullptr;
+	TextureRect *project_unsupported_features_rect = nullptr;
+	TextureRect *project_different_version_rect = nullptr;
 	HFlowContainer *tag_container = nullptr;
 	Button *touch_menu_button = nullptr;
 
 	Color favorite_focus_color;
 
-	int project_title_index = -1;
-
-	bool project_is_missing = false;
 	bool icon_needs_reload = true;
 	bool is_selected = false;
 	bool is_focus_hidden = false;
 	bool is_hovering = false;
-	bool is_favorite = false;
+	String project_title;
+	String project_description;
+	String project_version;
+	PackedStringArray tags;
+	String tag_sort_string;
+	String project_path;
+	PackedStringArray unsupported_features;
+	uint64_t last_edited = 0;
+	bool favorite = false;
+	bool grayed = false;
+	bool missing = false;
 
 	enum class VersionMatchType {
 		PROJECT_USES_SAME,
@@ -85,6 +92,9 @@ class ProjectListItemControl : public HBoxContainer {
 	void _favorite_button_pressed();
 	void _explore_button_pressed();
 	void _request_menu();
+	void _tag_pressed(const String &p_tag);
+
+	void _update_title_label();
 
 	ProjectList *get_list() const;
 
@@ -104,33 +114,63 @@ protected:
 	static void _bind_methods();
 
 public:
-	void set_project_title(const String &p_title);
-	void set_project_path(const String &p_path);
-	void set_tags(const PackedStringArray &p_tags, ProjectList *p_parent_list);
-	void set_project_icon(const Ref<Texture2D> &p_icon);
-	void set_last_edited_info(const String &p_info);
-	void set_project_version(const String &p_version);
-	void set_unsupported_features(PackedStringArray p_features);
+	String main_scene;
+	String icon_path;
+	bool recovery_mode = false;
+	int config_version = 0;
 
-	bool should_load_project_icon() const;
+	void set_project_title(const String &p_title);
+	String get_project_title() const { return project_title_label->get_text(); }
+
+	void set_project_path(const String &p_path);
+	String get_project_path() const { return project_path; }
+
+	void set_tags(const PackedStringArray &p_tags);
+	PackedStringArray get_tags() const { return tags; }
+
+	void set_project_description(const String &p_description);
+	String get_project_description() const { return project_description; }
+
+	void set_project_version(const String &p_version);
+	String get_project_version() const { return project_version; }
+
+	void set_last_edited(uint64_t p_last_edited);
+	uint64_t get_last_edited() const { return last_edited; }
+	String get_last_edited_string() const;
+
+	void set_favorite(bool p_favorite);
+	bool is_favorite() const { return favorite; }
+
+	void set_missing(bool p_missing);
+	bool is_missing() const { return missing; }
+
+	void set_grayed(bool p_grayed);
+	bool is_grayed() const { return grayed; }
+
+	void set_unsupported_features(PackedStringArray p_features);
+	PackedStringArray get_unsupported_features() const { return unsupported_features; }
+
+	bool should_load_project_icon() const { return icon_needs_reload; }
+	void load_project_icon();
+
+	String get_tag_sort_string() const { return tag_sort_string; }
+
+	void update_translatable_fields();
+
 	bool is_older_version() const { return version_match_type == VersionMatchType::PROJECT_USES_OLDER_MAJOR || version_match_type == VersionMatchType::PROJECT_USES_OLDER_MINOR; }
 	void set_selected(bool p_selected, bool p_hide_focus = false);
 
-	void set_is_favorite(bool p_favorite);
-	void set_is_missing(bool p_missing);
-	void set_is_grayed(bool p_grayed);
 	void set_project_title_autowrap();
 
 	void resize_project_title(const int p_title_size);
 
-	ProjectListItemControl();
+	ProjectListItem();
 };
 
 class ProjectList : public ScrollContainer {
 	GDCLASS(ProjectList, ScrollContainer)
 
 	friend class ProjectManager;
-	friend class ProjectListItemControl;
 
 public:
 	enum FilterOption {
@@ -153,72 +193,6 @@ public:
 		MENU_REMOVE,
 	};
 
-	// Can often be passed by copy.
-	struct Item {
-		String project_name;
-		String description;
-		String project_version;
-		PackedStringArray tags;
-		String tag_sort_string;
-		String path;
-		String icon;
-		String main_scene;
-		PackedStringArray unsupported_features;
-		uint64_t last_edited = 0;
-		bool favorite = false;
-		bool grayed = false;
-		bool missing = false;
-		bool recovery_mode = false;
-		int version = 0;
-		int project_title_index = -1;
-
-		ProjectListItemControl *control = nullptr;
-
-		Item() {}
-
-		Item(const String &p_name,
-				const String &p_description,
-				const String &p_project_version,
-				const PackedStringArray &p_tags,
-				const String &p_path,
-				const String &p_icon,
-				const String &p_main_scene,
-				const PackedStringArray &p_unsupported_features,
-				uint64_t p_last_edited,
-				bool p_favorite,
-				bool p_grayed,
-				bool p_missing,
-				bool p_recovery_mode,
-				int p_version) {
-			project_name = p_name;
-			description = p_description;
-			project_version = p_project_version;
-			tags = p_tags;
-			path = p_path;
-			icon = p_icon;
-			main_scene = p_main_scene;
-			unsupported_features = p_unsupported_features;
-			last_edited = p_last_edited;
-			favorite = p_favorite;
-			grayed = p_grayed;
-			missing = p_missing;
-			recovery_mode = p_recovery_mode;
-			version = p_version;
-
-			control = nullptr;
-
-			PackedStringArray sorted_tags = tags;
-			sorted_tags.sort();
-			tag_sort_string = String().join(sorted_tags);
-		}
-
-		_FORCE_INLINE_ bool operator==(const Item &l) const {
-			return path == l.path;
-		}
-
-		String get_last_edited_string() const;
-	};
-
 	int title_size_cache = 0;
 	int window_size_cache = 0;
 
@@ -226,11 +200,10 @@ private:
 	String _config_path;
 	ConfigFile _config;
 
-	Vector<Item> _projects;
+	LocalVector<ProjectListItem *> _projects;
 	static inline HashMap<String, int> modified_time_cache;
 
-	int _icon_load_index = 0;
-	bool project_opening_initiated = false;
+	unsigned int _icon_load_index = 0;
 
 	String _search_term;
 	FilterOption _order_option = FilterOption::EDIT_DATE;
@@ -258,9 +231,8 @@ private:
 
 	void _migrate_config();
 
-	static Item load_project_data(const String &p_property_key, bool p_favorite);
+	static ProjectListItem *load_project_data(const String &p_property_key, bool p_favorite);
 	void _update_icons_async();
-	void _load_project_icon(int p_index);
 
 	// Project list updates.
 
@@ -268,8 +240,6 @@ private:
 
 	// Project list items.
 
-	void _create_project_item_control(int p_index);
-	void _update_project_control_translatable_fields(const Item &item);
 	void _toggle_project(int p_index);
 	void _remove_project(int p_index, bool p_update_settings);
 
@@ -305,6 +275,8 @@ public:
 
 	static bool project_feature_looks_like_version(const String &p_feature);
 
+	bool project_opening_initiated = false;
+
 	// Initialization & loading.
 
 	void save_config();
@@ -312,7 +284,6 @@ public:
 	// Project list updates.
 
 	void load_project_list();
-	void update_project_list();
 	void sort_projects();
 	int get_project_count() const;
 
@@ -321,11 +292,11 @@ public:
 
 	// Project list items.
 
-	void add_project(const String &dir_path, bool favorite);
+	void add_project(const String &p_dir_path, bool p_favorite, bool p_sort_projects = true, bool p_check_duplicate = true);
 	void set_project_version(const String &p_project_path, int version);
 	int refresh_project(const String &dir_path);
 	void ensure_project_visible(int p_index);
-	int get_index(const ProjectListItemControl *p_control) const;
+	int get_index(const ProjectListItem *p_item) const;
 
 	// Project list selection.
 
@@ -334,7 +305,7 @@ public:
 	void select_first_visible_project();
 	void select_all_visible_projects();
 	void deselect_all_visible_projects();
-	Vector<Item> get_selected_projects() const;
+	LocalVector<ProjectListItem *> get_selected_projects() const;
 	const HashSet<String> &get_selected_project_keys() const;
 	int get_single_selected_index() const;
 	void erase_selected_projects(bool p_delete_project_contents);
