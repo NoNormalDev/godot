@@ -1431,6 +1431,8 @@ void ProjectManager::_open_donate_page() {
 ProjectManager::ProjectManager() {
 	singleton = this;
 
+	uint64_t total_start = OS::get_singleton()->get_ticks_msec();
+
 	// Turn off some servers we aren't going to be using in the Project Manager.
 	NavigationServer3D::get_singleton()->set_active(false);
 	PhysicsServer3D::get_singleton()->set_active(false);
@@ -1707,6 +1709,7 @@ ProjectManager::ProjectManager() {
 			project_list_panel->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			project_list_hbox->add_child(project_list_panel);
 
+			uint64_t start = OS::get_singleton()->get_ticks_usec();
 			project_list = memnew(ProjectList);
 			project_list->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
 			project_list_panel->add_child(project_list);
@@ -1716,6 +1719,8 @@ ProjectManager::ProjectManager() {
 			project_list->connect(ProjectList::SIGNAL_PROJECT_ASK_OPEN, callable_mp(this, &ProjectManager::_open_selected_projects_check_recovery_mode));
 			project_list->connect(ProjectList::SIGNAL_MENU_OPTION_SELECTED, callable_mp(this, &ProjectManager::_project_list_menu_option));
 			project_list->connect(SceneStringName(minimum_size_changed), callable_mp(this, &ProjectManager::_update_compact_mode).bind(true));
+			uint64_t end = OS::get_singleton()->get_ticks_usec();
+			print_line("ProjectList() -", end - start, "us");
 
 			// Empty project list placeholder.
 			{
@@ -2062,6 +2067,7 @@ ProjectManager::ProjectManager() {
 
 	// Initialize project list.
 	{
+		uint64_t start = OS::get_singleton()->get_ticks_msec();
 		project_list->load_project_list();
 
 		Ref<DirAccess> dir_access = DirAccess::create(DirAccess::AccessType::ACCESS_FILESYSTEM);
@@ -2086,6 +2092,8 @@ ProjectManager::ProjectManager() {
 			}
 		}
 		initialized = true;
+		uint64_t end = OS::get_singleton()->get_ticks_msec();
+		print_line("ProjectList init -", end - start, "ms");
 	}
 
 	// Extend menu bar to window title.
@@ -2097,6 +2105,10 @@ ProjectManager::ProjectManager() {
 	}
 
 	_update_size_limits();
+
+	uint64_t total_end = OS::get_singleton()->get_ticks_msec();
+
+	print_line("ProjectManager() -", total_end - total_start, "ms");
 }
 
 ProjectManager::~ProjectManager() {

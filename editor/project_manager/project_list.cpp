@@ -781,6 +781,7 @@ void ProjectList::_scan_thread(void *p_scan_data) {
 }
 
 void ProjectList::_scan_finished() {
+	uint64_t start = OS::get_singleton()->get_ticks_msec();
 	if (scan_data->scan_in_progress.is_set()) {
 		// Abort scanning.
 		scan_data->scan_in_progress.clear();
@@ -801,6 +802,8 @@ void ProjectList::_scan_finished() {
 	sort_projects();
 	save_config();
 	set_v_scroll(0);
+	uint64_t end = OS::get_singleton()->get_ticks_msec();
+	print_line("_scan_finished() -", end - start, "ms");
 }
 
 // Initialization & loading.
@@ -979,6 +982,7 @@ void ProjectList::_update_icons_async() {
 // Project list updates.
 
 void ProjectList::sort_projects() {
+	uint64_t start = OS::get_singleton()->get_ticks_usec();
 	SortArray<ProjectListItem *, ProjectListItemComparator> sorter;
 	sorter.compare.order_option = _order_option;
 	sorter.sort(_projects.ptr(), _projects.size());
@@ -1039,6 +1043,8 @@ void ProjectList::sort_projects() {
 	update_dock_menu();
 	queue_accessibility_update();
 	emit_signal(SNAME(SIGNAL_LIST_CHANGED));
+	uint64_t end = OS::get_singleton()->get_ticks_usec();
+	print_line("sort_projects() -", end - start, "us");
 }
 
 int ProjectList::get_project_count() const {
@@ -1087,6 +1093,7 @@ void ProjectList::find_projects_multiple(const PackedStringArray &p_paths) {
 }
 
 void ProjectList::load_project_list() {
+	uint64_t start = OS::get_singleton()->get_ticks_msec();
 	_last_clicked = "";
 	_selected_project_paths.clear();
 
@@ -1103,6 +1110,8 @@ void ProjectList::load_project_list() {
 		add_project(path, favorite, false, false);
 	}
 	sort_projects();
+	uint64_t end = OS::get_singleton()->get_ticks_msec();
+	print_line("load_project_list() -", end - start, "ms");
 }
 
 void ProjectList::_scan_folder_recursive(const String &p_path, List<String> *r_projects, const SafeFlag &p_scan_active) {
@@ -1177,6 +1186,7 @@ void ProjectList::set_project_version(const String &p_project_path, int p_versio
 }
 
 int ProjectList::refresh_project(const String &dir_path) {
+	uint64_t start = OS::get_singleton()->get_ticks_usec();
 	// Reloads information about a specific project.
 	// If it wasn't loaded and should be in the list, it is added (i.e new project).
 	// If it isn't in the list anymore, it is removed.
@@ -1212,6 +1222,9 @@ int ProjectList::refresh_project(const String &dir_path) {
 			}
 		}
 	}
+
+	uint64_t end = OS::get_singleton()->get_ticks_usec();
+	print_line("refresh_project() -", end - start, "us");
 
 	return index;
 }
